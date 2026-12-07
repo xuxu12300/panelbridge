@@ -9,15 +9,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -q panelbridge.zip
+
+      - name: Extract archive
+        shell: bash
+        run: |
+          echo "Repo root:"
+          ls -la
+          if [ -f panelbridge.zip ]; then
+            unzip -q panelbridge.zip
+          elif [ -f panelbridge.tar.gz ]; then
+            tar -xzf panelbridge.tar.gz
+          else
+            echo "ERROR: panelbridge.zip / panelbridge.tar.gz not found in repo root"
+            exit 1
+          fi
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - run: gradle -p panelbridge/android assembleDebug
+
+      - name: Build debug APK
+        run: gradle -p panelbridge/android assembleDebug
+
       - uses: actions/upload-artifact@v4
         with:
           name: PanelBridge-Android
@@ -27,16 +45,31 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - shell: pwsh
-        run: Expand-Archive -Path panelbridge.zip -DestinationPath . -Force
+
+      - name: Extract archive
+        shell: pwsh
+        run: |
+          Get-ChildItem
+          if (Test-Path panelbridge.zip) {
+            Expand-Archive -Path panelbridge.zip -DestinationPath . -Force
+          } elseif (Test-Path panelbridge.tar.gz) {
+            tar -xzf panelbridge.tar.gz
+          } else {
+            Write-Error "ERROR: panelbridge.zip / panelbridge.tar.gz not found in repo root"
+            exit 1
+          }
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - shell: pwsh
+
+      - name: Build Windows agent
+        shell: pwsh
         run: |
           python -m pip install --upgrade pip
           pip install -r panelbridge/agent/requirements.txt pyinstaller
           pyinstaller --onefile --name PanelBridgeAgent --distpath dist --workpath build --specpath build --add-data "panelbridge/agent/profiles;profiles" panelbridge/agent/agent.py
+
       - uses: actions/upload-artifact@v4
         with:
           name: PanelBridge-Agent-Windows
