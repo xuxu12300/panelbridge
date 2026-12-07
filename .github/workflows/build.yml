@@ -13,16 +13,17 @@ jobs:
       - name: Extract archive
         shell: bash
         run: |
-          echo "Repo root:"
-          ls -la
-          if [ -f panelbridge.zip ]; then
-            unzip -q panelbridge.zip
-          elif [ -f panelbridge.tar.gz ]; then
-            tar -xzf panelbridge.tar.gz
-          else
-            echo "ERROR: panelbridge.zip / panelbridge.tar.gz not found in repo root"
+          archive=$(find . -maxdepth 4 \( -name 'panelbridge.zip' -o -name 'panelbridge.tar.gz' \) | head -n1)
+          echo "archive=$archive"
+          if [ -z "$archive" ]; then
+            echo "ERROR: archive not found"
+            ls -la
             exit 1
           fi
+          case "$archive" in
+            *.zip) unzip -q "$archive" ;;
+            *.tar.gz) tar -xzf "$archive" ;;
+          esac
 
       - uses: actions/setup-java@v4
         with:
@@ -49,14 +50,19 @@ jobs:
       - name: Extract archive
         shell: pwsh
         run: |
-          Get-ChildItem
-          if (Test-Path panelbridge.zip) {
-            Expand-Archive -Path panelbridge.zip -DestinationPath . -Force
-          } elseif (Test-Path panelbridge.tar.gz) {
-            tar -xzf panelbridge.tar.gz
-          } else {
-            Write-Error "ERROR: panelbridge.zip / panelbridge.tar.gz not found in repo root"
+          $archive = Get-ChildItem -Path . -Recurse -Force -File |
+            Where-Object { $_.Name -eq "panelbridge.zip" -or $_.Name -eq "panelbridge.tar.gz" } |
+            Select-Object -First 1
+          Write-Host "archive=$($archive.FullName)"
+          if (-not $archive) {
+            Get-ChildItem -Force
+            Write-Error "ERROR: archive not found"
             exit 1
+          }
+          if ($archive.Extension -eq ".zip") {
+            Expand-Archive -Path $archive.FullName -DestinationPath . -Force
+          } else {
+            tar -xzf $archive.FullName
           }
 
       - uses: actions/setup-python@v5
