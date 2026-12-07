@@ -74,7 +74,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r panelbridge/agent/requirements.txt pyinstaller
-          pyinstaller --onefile --name PanelBridgeAgent --distpath dist --workpath build --specpath build --add-data "panelbridge/agent/profiles;profiles" panelbridge/agent/agent.py
+          pyinstaller --onefile --name PanelBridgeAgent --distpath dist --workpath build --add-data "panelbridge/agent/profiles;profiles" panelbridge/agent/agent.py
 
       - uses: actions/upload-artifact@v4
         with:
