@@ -1,0 +1,44 @@
+name: apron-tool
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  apron_tool:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract archive
+        shell: pwsh
+        run: |
+          $archive = Get-ChildItem -Path . -Recurse -Force -File |
+            Where-Object { $_.Name -eq "panelbridge.zip" -or $_.Name -eq "panelbridge.tar.gz" } |
+            Select-Object -First 1
+          if (-not $archive) {
+            Get-ChildItem -Force
+            Write-Error "archive not found"
+            exit 1
+          }
+          if ($archive.Extension -eq ".zip") {
+            Expand-Archive -Path $archive.FullName -DestinationPath . -Force
+          } else {
+            tar -xzf $archive.FullName
+          }
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build Apron Marking Tool
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r panelbridge/tools/requirements.txt pyinstaller
+          pyinstaller --onefile --windowed --name ApronMarkingTool --distpath dist --workpath build --collect-all shapely panelbridge/tools/apron_marking_tool.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ApronMarkingTool-Windows
+          path: dist/ApronMarkingTool.exe
